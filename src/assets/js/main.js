@@ -1,5 +1,15 @@
 /* Be Fit & Flex — interactions (no dependencies) */
 (() => {
+  const FR = (window.BFF || {}).lang === 'fr';
+  const FR_JS = {
+    'Please choose your size first': 'Veuillez d’abord choisir votre taille', 'Size': 'Taille',
+    'Pre-order · price coming soon': 'Précommande · prix bientôt disponible', 'Confirmed on order': 'Confirmé à la commande',
+    'Thank you! Your pre-order is in — we will be in touch shortly.': 'Merci ! Votre précommande est enregistrée — nous vous contactons très vite.',
+    'Almost done — press send in WhatsApp to place your pre-order.': 'Presque fini — appuyez sur Envoyer dans WhatsApp pour passer votre précommande.',
+    "You're on the list! Welcome to Be Fit & Flex.": 'Vous êtes inscrit·e ! Bienvenue chez Be Fit & Flex.',
+    'Almost done — just press send in your email app.': 'Presque fini — appuyez sur Envoyer dans votre application e-mail.',
+  };
+  const T = (x) => (FR && FR_JS[x]) || x;
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const CFG = window.BFF || {};
@@ -25,7 +35,7 @@
 
   // mobile menu
   const burger = $('.burger'), nav = $('#nav');
-  const setNav = (o) => { burger.setAttribute('aria-expanded', o); burger.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); nav.classList.toggle('is-open', o); document.body.style.overflow = o ? 'hidden' : ''; };
+  const setNav = (o) => { burger.setAttribute('aria-expanded', o); burger.setAttribute('aria-label', o ? (FR ? 'Fermer le menu' : 'Close menu') : (FR ? 'Ouvrir le menu' : 'Open menu')); nav.classList.toggle('is-open', o); document.body.style.overflow = o ? 'hidden' : ''; };
   burger?.addEventListener('click', () => setNav(burger.getAttribute('aria-expanded') !== 'true'));
   nav?.addEventListener('click', (e) => { if (e.target.closest('a')) setNav(false); });
 
@@ -55,6 +65,7 @@
   let colour = '', size = '';
   if (pdp) {
     const P = JSON.parse(pdp.dataset.product);
+    const lbl = (n) => (P.colours.find((x) => x.name === n) || {}).label || n;
     const main = $('.gallery__main img');
     const thumbsBox = $('[data-thumbs]');
     const bindThumbs = () => $$('.thumb', thumbsBox).forEach((t) => t.addEventListener('click', () => {
@@ -80,14 +91,14 @@
     const qIn = $('[data-qty] input');
     $$('[data-qty] [data-step]').forEach((b) => b.addEventListener('click', () => { qIn.value = Math.min(20, Math.max(1, (+qIn.value || 1) + +b.dataset.step)); }));
     $('[data-add]')?.addEventListener('click', () => {
-      if (!size) { toast('Please choose your size first'); $('[data-size-pick]')?.focus(); return; }
+      if (!size) { toast(T('Please choose your size first')); $('[data-size-pick]')?.focus(); return; }
       const c = P.colours.find((x) => x.name === colour) || P.colours[0];
-      addLine({ slug: P.slug, name: P.name, price: P.price, colour: c.name, size, qty: Math.max(1, +qIn.value || 1), img: c.img });
+      addLine({ slug: P.slug, name: P.name, price: P.price, colour: c.name, label: c.label || c.name, size, qty: Math.max(1, +qIn.value || 1), img: c.img });
       openBasket();
     });
     $$('[data-wa-order]').forEach((a) => a.addEventListener('click', (e) => {
-      if (!size) { e.preventDefault(); toast('Please choose your size first'); return; }
-      a.href = waLink(`Hi! I'd like to pre-order the ${P.name} in ${colour}, size ${size} (x${Math.max(1, +qIn.value || 1)}).`);
+      if (!size) { e.preventDefault(); toast(T('Please choose your size first')); return; }
+      a.href = waLink(FR ? `Bonjour ! Je souhaite précommander : ${P.name}, coloris ${lbl(colour)}, taille ${size} (x${Math.max(1, +qIn.value || 1)}).` : `Hi! I'd like to pre-order the ${P.name} in ${colour}, size ${size} (x${Math.max(1, +qIn.value || 1)}).`);
     }));
   }
 
@@ -100,7 +111,7 @@
   function addLine(l) {
     const same = lines.find((x) => x.slug === l.slug && x.colour === l.colour && x.size === l.size);
     if (same) same.qty = Math.min(20, same.qty + l.qty); else lines.push(l);
-    save(); toast(`${l.name} added to your basket`);
+    save(); toast(FR ? `${l.name} ajouté à votre panier` : `${l.name} added to your basket`);
   }
   function render() {
     const n = lines.reduce((a, l) => a + l.qty, 0);
@@ -110,12 +121,12 @@
     $('[data-checkout]', drawer).hidden = !n;
     $('[data-basket-lines]', drawer).innerHTML = lines.map((l, i) => `
       <li class="line"><img src="${escH(l.img)}" alt="" width="72" height="96">
-        <div><p class="line__name">${escH(l.name)}</p><p class="small">${escH(l.colour)} · Size ${escH(l.size)}</p>
-          <p class="small">${l.price ? money(l.price * l.qty) : 'Pre-order · price coming soon'}</p>
+        <div><p class="line__name">${escH(l.name)}</p><p class="small">${escH(l.label || l.colour)} · ${T('Size')} ${escH(l.size)}</p>
+          <p class="small">${l.price ? money(l.price * l.qty) : T('Pre-order · price coming soon')}</p>
           <div class="qty qty--sm"><button type="button" data-line="${i}" data-d="-1" aria-label="Less">−</button><span>${l.qty}</span><button type="button" data-line="${i}" data-d="1" aria-label="More">+</button></div></div>
         <button class="line__x" type="button" data-remove="${i}" aria-label="Remove ${escH(l.name)}">×</button></li>`).join('');
     const priced = lines.every((l) => l.price);
-    $('[data-basket-total]', drawer).textContent = priced ? money(lines.reduce((a, l) => a + l.price * l.qty, 0)) : 'Confirmed on order';
+    $('[data-basket-total]', drawer).textContent = priced ? money(lines.reduce((a, l) => a + l.price * l.qty, 0)) : T('Confirmed on order');
   }
   drawer?.addEventListener('click', (e) => {
     const d = e.target.closest('[data-d]'), x = e.target.closest('[data-remove]');
@@ -134,19 +145,19 @@
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     const items = lines.map((l) => `• ${l.name} — ${l.colour}, size ${l.size} × ${l.qty}`).join('\n');
-    const text = `New Be Fit & Flex PRE-ORDER\n\n${items}\n\nName: ${f.name}\nEmail: ${f.email}\nPhone: ${f.phone}\nCity: ${f.city || '-'}\nPayment: ${f.payment}\nNewsletter: ${f.subscribe ? 'Yes' : 'No'}\nNotes: ${f.notes || '-'}`;
+    const text = (FR ? '[FR] ' : '') + `New Be Fit & Flex PRE-ORDER\n\n${items}\n\nName: ${f.name}\nEmail: ${f.email}\nPhone: ${f.phone}\nCity: ${f.city || '-'}\nPayment: ${f.payment}\nNewsletter: ${f.subscribe ? 'Yes' : 'No'}\nNotes: ${f.notes || '-'}`;
     const ok = await send({ type: 'pre-order', ...f, items: lines });
     if (!ok) window.open(waLink(text), '_blank', 'noopener');
     lines = []; save(); e.target.reset(); closeBasket();
-    toast(ok ? 'Thank you! Your pre-order is in — we will be in touch shortly.' : 'Almost done — press send in WhatsApp to place your pre-order.');
+    toast(ok ? T('Thank you! Your pre-order is in — we will be in touch shortly.') : T('Almost done — press send in WhatsApp to place your pre-order.'));
   });
 
   // email subscriptions
   $$('[data-news]').forEach((f) => f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const em = $('input', f).value;
-    if (await send({ type: 'newsletter', email: em })) { f.reset(); toast("You're on the list! Welcome to Be Fit & Flex."); return; }
+    if (await send({ type: 'newsletter', email: em })) { f.reset(); toast(T("You're on the list! Welcome to Be Fit & Flex.")); return; }
     location.href = `mailto:${CFG.email}?subject=${encodeURIComponent('Subscribe me to Be Fit & Flex')}&body=${encodeURIComponent('Please add me to the Be Fit & Flex list: ' + em)}`;
-    toast('Almost done — just press send in your email app.');
+    toast(T('Almost done — just press send in your email app.'));
   }));
 })();
